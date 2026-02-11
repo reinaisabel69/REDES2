@@ -12,16 +12,32 @@
 #include <errno.h>
 #include <unistd.h>
 
+
 #define SERVER_PORT		9999
 #define MAXBUF		1024
 
 char buffer[MAXBUF];
 
 int procesar_peticion(int fd){
-	recv(fd, buffer, MAXBUF, 0);
+	bool open_file = false;
+	int n_bytes = recv(fd, buffer, MAXBUF, 0);
+	if(n_bytes < 0){
+		printf("Error recv");
+		exit(-1);
+	}
 	printf("%s", buffer);
 
+	char *respuesta404 = "HTTP/1.0 404 FILE NOT FOUND\r\n\r\n FILE NOT FOUND";
+	send(fd, respuesta404, strlen(respuesta404), 0);
+
+	char *respuesta200 = "HTTP/1.0 404 OK\r\n\r\n OK";
+	send(fd, respuesta200, strlen(respuesta200), 0);
+
+
+	return 1;
+
 }
+
 
 int main(void)
 {   int sockfd;
@@ -66,21 +82,28 @@ int main(void)
 		clientfd = accept(sockfd, (struct sockaddr*)&client_addr, &addrlen);
 		printf("Conexión desde [%s:%d]\n", inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port));
 
-		// De momento, solo hacemos eco
+		pid_t pid = fork();
+
+		//De momento, solo hacemos eco
 		//Vamos a procesar peticiones http send(clientfd, buffer, recv(clientfd, buffer, MAXBUF, 0), 0);
 		//tengo que desenchufarme cuanto antes, entonces creamos un hijo que procesa la peticion y un padre que solo va a hacer esto
-            if(fork()){
-              //el padre o el hijo
-              //el padre es servidor principal y solo cierra socket y se va
-              
-		// Cerramos la conexión
-		close(clientfd);//todo lo que hace el padre
+        if(pid < 0){
+			printf("Error fork");
+			exit(-1);
 		}
-		else{
+		else if( pid == 0){//hijo
 		//este es el hijo
 		//procesar la peticion
 		procesar_peticion(clientfd);
 		exit(0);
+
+		}
+		
+		else{//padre
+		//el padre es servidor principal y solo cierra socket y se va
+        // Cerramos la conexión
+		close(clientfd);//todo lo que hace el padre
+
 		}
 		
 	}
